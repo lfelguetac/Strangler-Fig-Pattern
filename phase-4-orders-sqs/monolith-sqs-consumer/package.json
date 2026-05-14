@@ -1,0 +1,12 @@
+{
+  "name": "monolith-sqs-consumer",
+  "version": "1.0.0",
+  "description": "SQS consumer for the monolith - processes order events from Lambda",
+  "main": "consumer.js",
+  "scripts": {
+    "start": "node consumer.js"
+  },
+  "dependencies": {
+    "aws-sdk": "^2.1500.0"
+  }
+}

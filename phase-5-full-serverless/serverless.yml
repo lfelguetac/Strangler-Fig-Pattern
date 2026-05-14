@@ -1,0 +1,167 @@
+service: strangler-fig-phase5
+
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: ${opt:region, 'us-east-1'}
+  stage: ${opt:stage, 'dev'}
+  environment:
+    NOTIFICATIONS_TABLE: ${self:custom.notificationsTable}
+    CATALOG_TABLE: ${self:custom.catalogTable}
+    ORDERS_TABLE: ${self:custom.ordersTable}
+    USERS_TABLE: ${self:custom.usersTable}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - logs:CreateLogGroup
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+          Resource: 'arn:aws:logs:*:*:*'
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+            - dynamodb:Scan
+            - dynamodb:Query
+          Resource:
+            - !GetAtt NotificationsTable.Arn
+            - !GetAtt NotificationsTable.Arn/index/*
+            - !GetAtt CatalogTable.Arn
+            - !GetAtt CatalogTable.Arn/index/*
+            - !GetAtt OrdersTable.Arn
+            - !GetAtt OrdersTable.Arn/index/*
+            - !GetAtt UsersTable.Arn
+            - !GetAtt UsersTable.Arn/index/*
+
+custom:
+  notificationsTable: ${self:service}-${self:provider.stage}-notifications
+  catalogTable: ${self:service}-${self:provider.stage}-catalog
+  ordersTable: ${self:service}-${self:provider.stage}-orders
+  usersTable: ${self:service}-${self:provider.stage}-users
+
+resources:
+  Resources:
+    NotificationsTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:custom.notificationsTable}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: id
+            AttributeType: S
+        KeySchema:
+          - AttributeName: id
+            KeyType: HASH
+
+    CatalogTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:custom.catalogTable}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: id
+            AttributeType: S
+          - AttributeName: category
+            AttributeType: S
+        KeySchema:
+          - AttributeName: id
+            KeyType: HASH
+        GlobalSecondaryIndexes:
+          - IndexName: CategoryIndex
+            KeySchema:
+              - AttributeName: category
+                KeyType: HASH
+            Projection:
+              ProjectionType: ALL
+
+    OrdersTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:custom.ordersTable}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: id
+            AttributeType: S
+          - AttributeName: order_id
+            AttributeType: S
+          - AttributeName: user_id
+            AttributeType: S
+        KeySchema:
+          - AttributeName: id
+            KeyType: HASH
+        GlobalSecondaryIndexes:
+          - IndexName: OrderIdIndex
+            KeySchema:
+              - AttributeName: order_id
+                KeyType: HASH
+            Projection:
+              ProjectionType: ALL
+          - IndexName: UserIdIndex
+            KeySchema:
+              - AttributeName: user_id
+                KeyType: HASH
+            Projection:
+              ProjectionType: ALL
+
+    UsersTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:custom.usersTable}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: id
+            AttributeType: S
+          - AttributeName: email
+            AttributeType: S
+        KeySchema:
+          - AttributeName: id
+            KeyType: HASH
+        GlobalSecondaryIndexes:
+          - IndexName: EmailIndex
+            KeySchema:
+              - AttributeName: email
+                KeyType: HASH
+            Projection:
+              ProjectionType: ALL
+
+functions:
+  notifications:
+    handler: lambdas/notifications/handler.handler
+    events:
+      - httpApi:
+          path: /notifications/{proxy+}
+          method: any
+
+  reports:
+    handler: lambdas/reports/handler.handler
+    events:
+      - httpApi:
+          path: /reports/{proxy+}
+          method: any
+
+  catalog:
+    handler: lambdas/catalog/handler.handler
+    events:
+      - httpApi:
+          path: /products/{proxy+}
+          method: any
+
+  orders:
+    handler: lambdas/orders/handler.handler
+    events:
+      - httpApi:
+          path: /orders/{proxy+}
+          method: any
+
+  users:
+    handler: lambdas/users/handler.handler
+    events:
+      - httpApi:
+          path: /users/{proxy+}
+          method: any

@@ -1,0 +1,9 @@
+node_modules/
+*.zip
+*.log
+.env
+.DS_Store
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.backup
+terraform/plan.out

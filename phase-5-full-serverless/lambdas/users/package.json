@@ -1,0 +1,9 @@
+{
+  "name": "users-lambda",
+  "version": "1.0.0",
+  "description": "Users service as Lambda (final extraction - monolith eliminated)",
+  "main": "handler.js",
+  "dependencies": {
+    "uuid": "^9.0.0"
+  }
+}

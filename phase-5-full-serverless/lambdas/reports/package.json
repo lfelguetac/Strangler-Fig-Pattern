@@ -1,0 +1,7 @@
+{
+  "name": "reports-lambda",
+  "version": "1.0.0",
+  "description": "Reports service as Lambda (extracted from monolith)",
+  "main": "handler.js",
+  "dependencies": {}
+}

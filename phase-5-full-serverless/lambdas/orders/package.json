@@ -1,0 +1,9 @@
+{
+  "name": "orders-lambda",
+  "version": "1.0.0",
+  "description": "Orders service as Lambda with SQS async communication (extracted from monolith)",
+  "main": "handler.js",
+  "dependencies": {
+    "uuid": "^9.0.0"
+  }
+}

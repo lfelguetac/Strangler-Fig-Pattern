@@ -1,0 +1,9 @@
+{
+  "name": "notifications-lambda",
+  "version": "1.0.0",
+  "description": "Notifications service as Lambda (extracted from monolith)",
+  "main": "handler.js",
+  "dependencies": {
+    "uuid": "^9.0.0"
+  }
+}

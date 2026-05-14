@@ -1,0 +1,81 @@
+service: strangler-fig-phase2
+
+frameworkVersion: '3'
+
+provider:
+  name: aws
+  runtime: nodejs20.x
+  region: ${opt:region, 'us-east-1'}
+  stage: ${opt:stage, 'dev'}
+  environment:
+    NOTIFICATIONS_TABLE: ${self:custom.notificationsTable}
+    MONOLITH_URL: ${env:MONOLITH_URL, 'http://localhost:3000'}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - logs:CreateLogGroup
+            - logs:CreateLogStream
+            - logs:PutLogEvents
+          Resource: 'arn:aws:logs:*:*:*'
+        - Effect: Allow
+          Action:
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+            - dynamodb:Scan
+            - dynamodb:Query
+          Resource:
+            - !GetAtt NotificationsTable.Arn
+            - !GetAtt NotificationsTable.Arn/index/*
+
+custom:
+  notificationsTable: ${self:service}-${self:provider.stage}-notifications
+
+resources:
+  Resources:
+    NotificationsTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:custom.notificationsTable}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: id
+            AttributeType: S
+          - AttributeName: user_id
+            AttributeType: S
+          - AttributeName: status
+            AttributeType: S
+        KeySchema:
+          - AttributeName: id
+            KeyType: HASH
+        GlobalSecondaryIndexes:
+          - IndexName: UserIdIndex
+            KeySchema:
+              - AttributeName: user_id
+                KeyType: HASH
+            Projection:
+              ProjectionType: ALL
+          - IndexName: StatusIndex
+            KeySchema:
+              - AttributeName: status
+                KeyType: HASH
+            Projection:
+              ProjectionType: ALL
+
+functions:
+  notifications:
+    handler: lambdas/notifications/handler.handler
+    events:
+      - httpApi:
+          path: /notifications/{proxy+}
+          method: any
+
+  reports:
+    handler: lambdas/reports/handler.handler
+    events:
+      - httpApi:
+          path: /reports/{proxy+}
+          method: any
