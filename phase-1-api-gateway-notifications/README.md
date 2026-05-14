@@ -12,16 +12,22 @@ Cliente ────────────────────────
                                     │  /api/*            → Monolith (HTTP)    │
                                     └────────────┬────────────────────────────┘
                                                  │
-                              ┌──────────────────┴──────────────────┐
-                              │                                     │
-                    ┌─────────▼─────────┐               ┌───────────▼──────────┐
-                    │  Notifications λ  │               │     Monolito         │
-                    │  + DynamoDB       │               │  /api/users          │
-                    │                   │               │  /api/products       │
-                    │  - CRUD           │               │  /api/orders         │
-                    │  - Send pending   │               │  /api/reports        │
-                    │  - Stats          │               │                      │
-                    └───────────────────┘               └──────────────────────┘
+                               ┌─────────────────┴──────────────────┐
+                               │                                    │
+                     ┌─────────▼─────────┐              ┌───────────▼──────────┐
+                     │  Notifications λ  │              │     Monolito         │
+                     │  + DynamoDB       │              │  /api/users          │
+                     │                   │              │  /api/products       │
+                     │  - CRUD           │              │  /api/orders ──┐     │
+                     │  - Send pending   │              │  /api/reports  │     │
+                     │  - Stats          │              │                │     │
+                     └─────────▲─────────┘              └────────┬───────┘     │
+                               │                                │             │
+                               │   notificationBridge           │             │
+                               │   (HTTP POST)                  │             │
+                               └────────────────────────────────┘             │
+                                                                              │
+                                     orderService ────────────────────────────┘
 ```
 
 ## Routing Table
@@ -40,6 +46,28 @@ Cliente ────────────────────────
 2. **Sin transacciones distribuidas** - CRUD simple
 3. **Fácil de probar** - Se puede validar en paralelo con el monolito
 4. **Bajo riesgo** - Si falla, no bloquea el flujo principal de pedidos
+
+## Notification Bridge (Phases 1-3)
+
+Cuando el monolito crea una orden, necesita notificar al usuario. Como `notificationService` fue migrado a Lambda, el monolito usa un **notificationBridge** que hace HTTP POST al API Gateway:
+
+```
+orderService → notificationBridge → API Gateway → Notifications Lambda → DynamoDB
+```
+
+Esto asegura que **las notificaciones nunca se pierden** durante la migración. En Phase 4, este puente se reemplaza por SQS para comunicación asíncrona.
+
+```javascript
+// monolith/src/services/notificationBridge.js
+const { postToNotifications } = require('./notificationBridge');
+
+// In orderService.create():
+await postToNotifications({
+  user_id: data.user_id,
+  type: 'order_confirmed',
+  message: `Your order #${id} has been confirmed`
+});
+```
 
 ## Deploy
 
@@ -60,8 +88,9 @@ serverless deploy
 ## Monolith Changes
 
 - Removed `/api/notifications` route
-- Removed `notificationService` dependency from `orderService`
-- Order creation no longer creates notifications directly (will use SQS in Phase 4)
+- Added `notificationBridge.js` — HTTP bridge to Notifications Lambda via API Gateway
+- `orderService` uses `notificationBridge` to send notifications (replaces direct `notificationService` call)
+- Environment variable `API_GATEWAY_URL` required for the bridge to work
 
 ## Next: Phase 2
 

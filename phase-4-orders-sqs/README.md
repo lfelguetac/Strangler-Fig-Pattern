@@ -2,6 +2,22 @@
 
 The most complex extraction. Orders interact with users, products, and notifications. We use **SQS for async communication** with the monolith to decouple the services.
 
+## Evolution: Notification Bridge → SQS
+
+En Phases 1-3, el monolito usaba `notificationBridge` (HTTP POST) para enviar notificaciones:
+
+```
+orderService → notificationBridge (HTTP) → API Gateway → Notifications Lambda
+```
+
+En Phase 4, Orders se extrae a Lambda y el bridge se reemplaza por **SQS**:
+
+```
+Orders Lambda → SQS (order-events.fifo) → Monolith SQS Consumer → Notifications Lambda
+```
+
+Esto desacopla completamente los servicios. El monolito ya no llama HTTP, solo consume eventos de la cola.
+
 ## Architecture
 
 ```

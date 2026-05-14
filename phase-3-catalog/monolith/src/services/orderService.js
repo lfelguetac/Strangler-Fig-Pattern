@@ -1,6 +1,7 @@
 const { getDb } = require('./database');
 const { v4: uuidv4 } = require('uuid');
 const productService = require('./productService');
+const notificationBridge = require('./notificationBridge');
 
 class OrderService {
   getAll(filters = {}) {
@@ -71,10 +72,14 @@ class OrderService {
 
     const user = db.users.find(u => u.id === data.user_id);
 
-    // NOTE: In Phase 1, notifications are handled by the Lambda function.
-    // The monolith no longer creates notifications directly.
-    // In Phase 4, we'll use SQS to send order events asynchronously.
-    console.log(`[OrderService] Order ${id} created. Notification will be handled by notifications-lambda via SQS in later phases.`);
+    // Send notification via API Gateway → Notifications Lambda
+    // This bridges the gap until Phase 4 when we'll use SQS
+    notificationBridge.postToNotifications({
+      user_id: data.user_id,
+      type: 'order_confirmed',
+      message: `Your order #${id} has been confirmed with total $${total.toFixed(2)}`,
+      status: 'pending'
+    }).catch(err => console.warn(`[OrderService] Notification failed: ${err.message}`));
 
     return { ...order, user_name: user?.name, user_email: user?.email, items };
   }
@@ -99,8 +104,13 @@ class OrderService {
     order.status = status;
     order.updated_at = new Date().toISOString();
 
-    // NOTE: Notifications are now handled by the Lambda function
-    console.log(`[OrderService] Order ${id} status changed to ${status}. Notification handled by notifications-lambda.`);
+    // Send status change notification via API Gateway → Notifications Lambda
+    notificationBridge.postToNotifications({
+      user_id: order.user_id,
+      type: `order_${status}`,
+      message: `Your order #${id} is now ${status}`,
+      status: 'pending'
+    }).catch(err => console.warn(`[OrderService] Notification failed: ${err.message}`));
 
     if (status === 'cancelled') {
       const items = db.order_items.filter(i => i.order_id === id);
@@ -108,6 +118,8 @@ class OrderService {
         productService.updateStock(item.product_id, item.quantity);
       });
     }
+
+    const user = db.users.find(u => u.id === order.user_id);
 
     const items = db.order_items
       .filter(i => i.order_id === id)

@@ -14,25 +14,31 @@ Cliente ────────────────────────
                                     │  /api/*            → Monolith (HTTP)    │
                                     └────────────┬────────────────────────────┘
                                                  │
-                    ┌────────────────────────────┼────────────────────────┐
-                    │                            │                        │
-          ┌─────────▼─────────┐        ┌────────▼────────┐    ┌──────────▼──────────┐
-          │  Notifications λ  │        │   Reports λ     │    │     Monolito        │
-          │  + DynamoDB       │        │                 │    │  /api/users         │
-          │                   │        │  - Dashboard    │    │  /api/orders        │
-          │  - CRUD           │        │  - Sales        │    │                     │
-          │  - Send pending   │        │  - Products     │    │                     │
-          │  - Stats          │        │  - Users        │    │                     │
-          └───────────────────┘        └─────────────────┘    └─────────────────────┘
+                     ┌───────────────────────────┼────────────────────────┐
+                     │                           │                        │
+           ┌─────────▼─────────┐        ┌────────▼────────┐    ┌──────────▼──────────┐
+           │  Notifications λ  │        │   Reports λ     │    │     Monolito        │
+           │  + DynamoDB       │        │                 │    │  /api/users         │
+           │                   │        │  - Dashboard    │    │  /api/orders ──┐    │
+           │  - CRUD           │        │  - Sales        │    │                │    │
+           │  - Send pending   │        │  - Products     │    │                │    │
+           │  - Stats          │        │  - Users        │    │                │    │
+           └─────────▲─────────┘        └─────────────────┘    └───────┬────────┘    │
+                     │                                                  │           │
+                     │   notificationBridge                             │           │
+                     │   (HTTP POST via API Gateway)                    │           │
+                     └──────────────────────────────────────────────────┘           │
+                                                                                    │
+                              orderService ─────────────────────────────────────────┘
 
-                                       ┌──────────────────┐
-                                       │   Catalog λ       │
-                                       │  + DynamoDB       │
-                                       │                   │
-                                       │  - CRUD           │
-                                       │  - Categories     │
-                                       │  - Stock mgmt     │
-                                       └───────────────────┘
+                                        ┌──────────────────┐
+                                        │   Catalog λ       │
+                                        │  + DynamoDB       │
+                                        │                   │
+                                        │  - CRUD           │
+                                        │  - Categories     │
+                                        │  - Stock mgmt     │
+                                        └───────────────────┘
 ```
 
 ## Routing Table
@@ -44,6 +50,16 @@ Cliente ────────────────────────
 | `/products/*` | Lambda + DynamoDB | **Migrado** |
 | `/api/users/*` | Monolith | Original |
 | `/api/orders/*` | Monolith | Original |
+
+## Notification Bridge (Phases 1-3)
+
+El `notificationBridge` sigue activo. Cuando el monolito crea o actualiza órdenes:
+
+```
+orderService → notificationBridge → API Gateway → Notifications Lambda → DynamoDB
+```
+
+En Phase 4, este puente HTTP se reemplaza por **SQS** para comunicación asíncrona y desacoplada.
 
 ## Why Catalog Third?
 

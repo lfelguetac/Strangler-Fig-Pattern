@@ -14,20 +14,22 @@ Cliente ────────────────────────
                                     │  /api/*            → Monolith (HTTP)    │
                                     └────────────┬────────────────────────────┘
                                                  │
-                    ┌────────────────────────────┼────────────────────────┐
-                    │                            │                        │
-          ┌─────────▼─────────┐        ┌────────▼────────┐    ┌──────────▼──────────┐
-          │  Notifications λ  │        │   Reports λ     │    │     Monolito        │
-          │  + DynamoDB       │        │                 │    │  /api/users         │
-          │                   │        │  - Dashboard    │    │  /api/products      │
-          │  - CRUD           │        │  - Sales        │    │  /api/orders        │
-          │  - Send pending   │        │  - Products     │    │                     │
-          │  - Stats          │        │  - Users        │    │  (data source for   │
-          └───────────────────┘        │  - Low stock    │    │   reports lambda)   │
-                                       └────────┬────────┘    └─────────────────────┘
-                                                │ HTTP
-                                                │ (reads from monolith)
-                                                ▼
+                     ┌───────────────────────────┼────────────────────────┐
+                     │                           │                        │
+           ┌─────────▼─────────┐        ┌────────▼────────┐    ┌──────────▼──────────┐
+           │  Notifications λ  │        │   Reports λ     │    │     Monolito        │
+           │  + DynamoDB       │        │                 │    │  /api/users         │
+           │                   │        │  - Dashboard    │    │  /api/products      │
+           │  - CRUD           │        │  - Sales        │    │  /api/orders ──┐    │
+           │  - Send pending   │        │  - Products     │    │  /api/reports  │    │
+           │  - Stats          │        │  - Users        │    │                │    │
+           └─────────▲─────────┘        └─────────────────┘    └───────┬────────┘    │
+                     │                                                  │           │
+                     │   notificationBridge                             │           │
+                     │   (HTTP POST via API Gateway)                    │           │
+                     └──────────────────────────────────────────────────┘           │
+                                                                                    │
+                              orderService ─────────────────────────────────────────┘
 ```
 
 ## Routing Table
@@ -39,6 +41,16 @@ Cliente ────────────────────────
 | `/api/users/*` | Monolith | Original |
 | `/api/products/*` | Monolith | Original |
 | `/api/orders/*` | Monolith | Original |
+
+## Notification Bridge (Phases 1-3)
+
+El `notificationBridge` (introducido en Phase 1) sigue activo aquí. Cuando el monolito crea o actualiza órdenes, las notificaciones se envían vía HTTP al API Gateway:
+
+```
+orderService → notificationBridge → API Gateway → Notifications Lambda → DynamoDB
+```
+
+Esto asegura que las notificaciones funcionen durante toda la migración. En Phase 4, se reemplaza por SQS.
 
 ## Why Reports Second?
 
